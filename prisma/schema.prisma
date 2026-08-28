@@ -83,7 +83,7 @@ model Bearing {
   outerDiameter    Decimal? @map("outer_diameter") @db.Decimal(8, 3)
   width            Decimal? @db.Decimal(8, 3)
   brandId          Int      @map("brand_id")
-  bearingTypeId    Int      @map("bearing_type_id")
+  bearingTypeId    Int?      @map("bearing_type_id")
   rollingElementId Int      @map("rolling_element_id")
   rowTypeId        Int      @map("row_type_id")
   loadTypeId       Int      @map("load_type_id")
@@ -93,7 +93,7 @@ model Bearing {
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   brand          Brand          @relation(fields: [brandId], references: [id])
-  bearingType    BearingType    @relation(fields: [bearingTypeId], references: [id])
+  bearingType    BearingType?    @relation(fields: [bearingTypeId], references: [id])
   rollingElement RollingElement @relation(fields: [rollingElementId], references: [id])
   rowType        RowType        @relation(fields: [rowTypeId], references: [id])
   loadType       LoadType       @relation(fields: [loadTypeId], references: [id])

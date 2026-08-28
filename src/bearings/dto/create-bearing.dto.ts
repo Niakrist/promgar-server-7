@@ -66,7 +66,9 @@ export class CreateBearingDto {
   brandId!: number;
 
   @IsNumber()
-  bearingTypeId!: number;
+  @IsOptional()
+  @Type(() => Number)
+  bearingTypeId?: number;
 
   @IsNumber()
   rollingElementId!: number;

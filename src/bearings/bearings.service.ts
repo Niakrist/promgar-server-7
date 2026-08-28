@@ -149,23 +149,27 @@ export class BearingsService {
   }
 
   private async mapRowToCreateDto(row: any): Promise<CreateBearingDto> {
-    // 1. Поиск бренда по названию
+    // 1. Бренд (обязательный)
     const brand = await this.prisma.brand.findUnique({ where: { name: row.brandName } });
     if (!brand) throw new Error(`Brand "${row.brandName}" not found`);
 
-    // 2. Поиск типа подшипника
-    const bearingType = await this.prisma.bearingType.findUnique({ where: { name: row.bearingTypeName } });
-    if (!bearingType) throw new Error(`BearingType "${row.bearingTypeName}" not found`);
+    // 2. Тип подшипника (опциональный)
+    let bearingTypeId: number | undefined;
+    if (row.bearingTypeName) {
+      const bearingType = await this.prisma.bearingType.findUnique({ where: { name: row.bearingTypeName } });
+      if (!bearingType) throw new Error(`BearingType "${row.bearingTypeName}" not found`);
+      bearingTypeId = bearingType.id;
+    }
 
-    // 3. Поиск тела качения
+    // 3. Тело качения (обязательный)
     const rollingElement = await this.prisma.rollingElement.findUnique({ where: { name: row.rollingElementName } });
     if (!rollingElement) throw new Error(`RollingElement "${row.rollingElementName}" not found`);
 
-    // 4. Поиск рядности
+    // 4. Рядность (обязательный)
     const rowType = await this.prisma.rowType.findUnique({ where: { name: row.rowTypeName } });
     if (!rowType) throw new Error(`RowType "${row.rowTypeName}" not found`);
 
-    // 5. Поиск типа нагрузки
+    // 5. Тип нагрузки (обязательный)
     const loadType = await this.prisma.loadType.findUnique({ where: { name: row.loadTypeName } });
     if (!loadType) throw new Error(`LoadType "${row.loadTypeName}" not found`);
 
@@ -200,6 +204,8 @@ export class BearingsService {
       images = row.images.split(',').map((s: string) => s.trim());
     }
 
+
+
     // 9. Сборка и возврат DTO
     return {
       name: row.name,
@@ -211,7 +217,7 @@ export class BearingsService {
       price: parseFloat(row.price),
       quantity: parseInt(row.quantity, 10),
       brandId: brand.id,
-      bearingTypeId: bearingType.id,
+      bearingTypeId,
       rollingElementId: rollingElement.id,
       rowTypeId: rowType.id,
       loadTypeId: loadType.id,
