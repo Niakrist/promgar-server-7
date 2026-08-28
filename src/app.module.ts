@@ -7,6 +7,7 @@ import { BearingsModule } from './bearings/bearings.module';
 import { CategoriesModule } from './categories/categories.module';
 import { CommonModule } from './common/common.module';
 
+
 @Module({
   imports: [
     ConfigModule.forRoot({

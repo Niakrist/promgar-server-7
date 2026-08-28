@@ -4,6 +4,7 @@ import { CreateBearingDto } from './dto/create-bearing.dto';
 import { UpdateBearingDto } from './dto/update-bearing.dto';
 import { FilterHelperService } from '../common/filter-helper.service';
 import { FilterBearingDto } from './dto/filter-bearing.dto';
+import * as XLSX from 'xlsx';
 
 @Injectable()
 export class BearingsService {
@@ -119,4 +120,111 @@ export class BearingsService {
       where: { id },
     });
   }
+
+
+  async importFromExcel(fileBuffer: Buffer): Promise<{ success: number; errors: any[] }> {
+    const workbook = XLSX.read(fileBuffer, { type: 'buffer' });
+    const sheetName = workbook.SheetNames[0];
+    const rows: any[] = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName]);
+
+    const errors: any[] = [];
+    let successCount = 0;
+
+    for (const row of rows) {
+      try {
+        const dto = await this.mapRowToCreateDto(row);
+        await this.create(dto);
+        successCount++;
+      } catch (error) {
+        if (error instanceof Error) {
+
+          errors.push({ row, error: error.message });
+        } else {
+          errors.push({ row, error: new Error(String(error)) });
+        }
+      }
+    }
+
+    return { success: successCount, errors };
+  }
+
+  private async mapRowToCreateDto(row: any): Promise<CreateBearingDto> {
+    // 1. Поиск бренда по названию
+    const brand = await this.prisma.brand.findUnique({ where: { name: row.brandName } });
+    if (!brand) throw new Error(`Brand "${row.brandName}" not found`);
+
+    // 2. Поиск типа подшипника
+    const bearingType = await this.prisma.bearingType.findUnique({ where: { name: row.bearingTypeName } });
+    if (!bearingType) throw new Error(`BearingType "${row.bearingTypeName}" not found`);
+
+    // 3. Поиск тела качения
+    const rollingElement = await this.prisma.rollingElement.findUnique({ where: { name: row.rollingElementName } });
+    if (!rollingElement) throw new Error(`RollingElement "${row.rollingElementName}" not found`);
+
+    // 4. Поиск рядности
+    const rowType = await this.prisma.rowType.findUnique({ where: { name: row.rowTypeName } });
+    if (!rowType) throw new Error(`RowType "${row.rowTypeName}" not found`);
+
+    // 5. Поиск типа нагрузки
+    const loadType = await this.prisma.loadType.findUnique({ where: { name: row.loadTypeName } });
+    if (!loadType) throw new Error(`LoadType "${row.loadTypeName}" not found`);
+
+    // 6. Обработка категорий (по названиям через запятую)
+    let categoryIds: number[] = [];
+    if (row.categoryNames) {
+      const names = row.categoryNames.split(',').map((s: string) => s.trim());
+      const categories = await this.prisma.category.findMany({
+        where: { name: { in: names } },
+      });
+      if (categories.length !== names.length) {
+        const foundNames = categories.map(c => c.name);
+        const missing = names.filter(name => !foundNames.includes(name));
+        throw new Error(`Categories not found: ${missing.join(', ')}`);
+      }
+      categoryIds = categories.map(c => c.id);
+    }
+
+    // 7. Парсинг specs (JSON-строка)
+    let specs = {};
+    if (row.specs) {
+      try {
+        specs = JSON.parse(row.specs);
+      } catch {
+        throw new Error('Invalid specs JSON');
+      }
+    }
+
+    // 8. Парсинг images (список URL через запятую)
+    let images: string[] = [];
+    if (row.images) {
+      images = row.images.split(',').map((s: string) => s.trim());
+    }
+
+    // 9. Сборка и возврат DTO
+    return {
+      name: row.name,
+      slug: row.slug,
+      title: row.title || undefined,
+      description: row.description || undefined,
+      content: row.seoText || undefined, // используем seoText как content
+      article: String(row.article),       // явное преобразование в строку
+      price: parseFloat(row.price),
+      quantity: parseInt(row.quantity, 10),
+      brandId: brand.id,
+      bearingTypeId: bearingType.id,
+      rollingElementId: rollingElement.id,
+      rowTypeId: rowType.id,
+      loadTypeId: loadType.id,
+      innerDiameter: row.innerDiameter ? parseFloat(row.innerDiameter) : undefined,
+      outerDiameter: row.outerDiameter ? parseFloat(row.outerDiameter) : undefined,
+      width: row.width ? parseFloat(row.width) : undefined,
+      weight: row.weight ? parseFloat(row.weight) : undefined,
+      specs,
+      images,
+      categoryIds,
+    };
+  }
+
+
+
 }
