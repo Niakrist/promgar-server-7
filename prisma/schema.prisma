@@ -1,0 +1,129 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(USER)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model Brand {
+  id          Int       @id @default(autoincrement())
+  name        String    @unique
+  slug        String    @unique
+  description String?
+  bearings    Bearing[]
+
+  @@map("brands")
+}
+
+model BearingType {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  slug     String    @unique
+  bearings Bearing[]
+
+  @@map("bearing_types")
+}
+
+model RollingElement {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  slug     String    @unique
+  bearings Bearing[]
+
+  @@map("rolling_elements")
+}
+
+model RowType {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  slug     String    @unique
+  bearings Bearing[]
+
+  @@map("row_types")
+}
+
+model LoadType {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  slug     String    @unique
+  bearings Bearing[]
+
+  @@map("load_types")
+}
+
+model Bearing {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  title            String?
+  description      String?
+  content          String?  @db.Text
+  article          String   @unique
+  price            Decimal  @db.Decimal(10, 2)
+  quantity         Int
+  weight           Decimal? @db.Decimal(8, 3)
+  innerDiameter    Decimal? @map("inner_diameter") @db.Decimal(8, 3)
+  outerDiameter    Decimal? @map("outer_diameter") @db.Decimal(8, 3)
+  width            Decimal? @db.Decimal(8, 3)
+  brandId          Int      @map("brand_id")
+  bearingTypeId    Int      @map("bearing_type_id")
+  rollingElementId Int      @map("rolling_element_id")
+  rowTypeId        Int      @map("row_type_id")
+  loadTypeId       Int      @map("load_type_id")
+  specs            Json?
+  images           String[]
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  brand          Brand          @relation(fields: [brandId], references: [id])
+  bearingType    BearingType    @relation(fields: [bearingTypeId], references: [id])
+  rollingElement RollingElement @relation(fields: [rollingElementId], references: [id])
+  rowType        RowType        @relation(fields: [rowTypeId], references: [id])
+  loadType       LoadType       @relation(fields: [loadTypeId], references: [id])
+  categories     Category[]     @relation("CategoryBearing")
+
+  @@index([brandId])
+  @@index([bearingTypeId])
+  @@index([rollingElementId])
+  @@index([rowTypeId])
+  @@index([loadTypeId])
+  @@index([innerDiameter, outerDiameter, width])
+  @@index([article])
+  @@index([slug])
+  @@map("bearings")
+}
+
+model Category {
+  id             Int        @id @default(autoincrement())
+  name           String
+  slug           String     @unique
+  description    String? // краткое описание (может использоваться в мета-тегах)
+  seoTitle       String? // заголовок страницы (если не указан, используется name)
+  seoDescription String? // мета-описание
+  seoText        String?    @db.Text // развернутый SEO-текст (например, под товарами)
+  parentId       Int?       @map("parent_id")
+  parent         Category?  @relation("CategoryParent", fields: [parentId], references: [id])
+  children       Category[] @relation("CategoryParent")
+  bearings       Bearing[]  @relation("CategoryBearing")
+  createdAt      DateTime   @default(now()) @map("created_at")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  @@map("categories")
+}
